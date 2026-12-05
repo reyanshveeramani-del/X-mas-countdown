@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Rey's Christmas Calendar</title>
+
+    <style>
+        body {
+            background: #f5f1e8;
+            color: #23452f;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #b52b32;
+        }
+
+        .calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            max-width: 650px;
+            margin: 25px auto;
+        }
+
+        .weekday {
+            font-weight: bold;
+            padding: 8px;
+        }
+
+        .day {
+            background: white;
+            border: 2px solid #23452f;
+            border-radius: 10px;
+            min-height: 85px;
+            cursor: pointer;
+            padding: 8px 3px;
+            font-size: 15px;
+            color: #23452f;
+            overflow-wrap: anywhere;
+        }
+
+        .day.selected {
+            background: #e6c45c;
+        }
+
+        .day.filled {
+            background: #dcebdc;
+        }
+
+        .day.locked {
+            opacity: 0.65;
+        }
+
+        .dayName {
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .todayBox {
+            background: white;
+            border: 3px solid #b52b32;
+            border-radius: 15px;
+            max-width: 500px;
+            margin: 25px auto;
+            padding: 20px;
+            min-height: 120px;
+        }
+
+        .formBox {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            max-width: 400px;
+            margin: 20px auto;
+        }
+
+        input, textarea, select {
+            display: block;
+            width: 90%;
+            margin: 10px auto;
+            padding: 10px;
+            border: 1px solid #aaa;
+            border-radius: 7px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #b52b32;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        .resetBox {
+            margin: 40px auto;
+            padding: 15px;
+            max-width: 400px;
+            border-top: 2px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🎄 Christmas Calendar 🎄</h1>
+    <p>Leave a gift for us to open each day leading up to Christmas</p>
+
+    <div class="calendar" id="calendar"></div>
+
+    <h2>🎁 Today's Gift</h2>
+
+    <div class="todayBox" id="todayGift">
+        Loading today's gift...
+    </div>
+
+    <div class="formBox">
+        <h2>Add a Gift</h2>
+
+        <p id="selectedText">Select a date first!</p>
+
+        <input id="name" placeholder="Your name">
+
+        <textarea id="message" placeholder="Write your gift message"></textarea>
+
+        <select id="emoji">
+            <option>🎄</option>
+            <option>🎁</option>
+            <option>⭐</option>
+            <option>❤️</option>
+            <option>❄️</option>
+            <option>🎅</option>
+            <option>☃️</option>
+            <option>🔔</option>
+            <option>🍪</option>
+            <option>🦌</option>
+        </select>
+
+        <button onclick="submitGift()">Add Gift</button>
+    </div>
+
+    <div class="resetBox">
+        <h3>Calendar Reset</h3>
+        <p>Type the reset command below:</p>
+
+        <input
+            id="resetCommand"
+            placeholder="Enter Reset Password Here"
+        >
+
+        <button onclick="resetCalendar()">Reset Calendar</button>
+    </div>
+
+    <script>
+        let gifts = JSON.parse(localStorage.getItem("gifts")) || {};
+        let selectedDay = null;
+
+        // Get today's date
+        function getToday() {
+            const date = new Date();
+
+            if (date.getMonth() === 11) {
+                return date.getDate();
+            }
+
+            return 0;
+        }
+
+        // Build the calendar
+        function createCalendar() {
+            const calendar = document.getElementById("calendar");
+            calendar.innerHTML = "";
+
+            const weekdays = [
+                "Sun", "Mon", "Tue", "Wed",
+                "Thu", "Fri", "Sat"
+            ];
+
+            weekdays.forEach(day => {
+                const header = document.createElement("div");
+                header.className = "weekday";
+                header.innerText = day;
+                calendar.appendChild(header);
+            });
+
+            // December 2026 starts on Tuesday
+            for (let i = 0; i < 2; i++) {
+                calendar.appendChild(document.createElement("div"));
+            }
+
+            for (let day = 1; day <= 24; day++) {
+                const button = document.createElement("button");
+                button.className = "day";
+
+                const gift = gifts[day];
+
+                button.innerHTML = `<div class="dayName">${day}</div>`;
+
+                if (gift) {
+                    button.innerHTML +=
+                        `${gift.emoji}<br>${escapeHTML(gift.name)}`;
+                    button.classList.add("filled");
+                }
+
+                // Future gifts are still locked
+                if (day > getToday()) {
+                    button.classList.add("locked");
+                }
+
+                if (selectedDay === day) {
+                    button.classList.add("selected");
+                }
+
+                button.onclick = () => selectDay(day);
+
+                calendar.appendChild(button);
+            }
+        }
+
+        // Select ANY date, including future dates
+        function selectDay(day) {
+            if (gifts[day]) {
+                alert("This date already has a gift!");
+                return;
+            }
+
+            selectedDay = day;
+
+            document.getElementById("selectedText").innerText =
+                "Selected December " + day;
+
+            createCalendar();
+        }
+
+        // Safely display names and messages
+        function escapeHTML(text) {
+            return String(text).replace(/[&<>"']/g, character => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[character]);
+        }
+
+        // Add a gift
+        function submitGift() {
+            const name = document.getElementById("name").value.trim();
+            const message = document.getElementById("message").value.trim();
+            const emoji = document.getElementById("emoji").value;
+
+            if (selectedDay === null) {
+                alert("Please select a date!");
+                return;
+            }
+
+            if (!name || !message) {
+                alert("Please enter your name and message!");
+                return;
+            }
+
+            if (gifts[selectedDay]) {
+                alert("This date already has a gift!");
+                return;
+            }
+
+            gifts[selectedDay] = {
+                name: name,
+                message: message,
+                emoji: emoji
+            };
+
+            localStorage.setItem("gifts", JSON.stringify(gifts));
+
+            selectedDay = null;
+
+            document.getElementById("name").value = "";
+            document.getElementById("message").value = "";
+
+            document.getElementById("selectedText").innerText =
+                "Select a date first!";
+
+            createCalendar();
+            showTodayGift();
+
+            alert("Your gift has been added! 🎁");
+        }
+
+        // Show today's gift only when its date arrives
+        function showTodayGift() {
+            const today = getToday();
+            const box = document.getElementById("todayGift");
+
+            if (today === 0) {
+                box.innerHTML = "December hasn't started yet!";
+                return;
+            }
+
+            if (today > 24) {
+                box.innerHTML = "Come back next December!";
+                return;
+            }
+
+            const gift = gifts[today];
+
+            if (!gift) {
+                box.innerHTML = `
+                    <h3>No gift yet!</h3>
+                    Today's surprise hasn't been added yet.
+                `;
+                return;
+            }
+
+            box.innerHTML = `
+                <h2>${gift.emoji}</h2>
+                <h3>From ${escapeHTML(gift.name)}</h3>
+                <p>${escapeHTML(gift.message)}</p>
+            `;
+        }
+
+        // Delete all gifts
+        function resetCalendar() {
+            const command =
+                document.getElementById("resetCommand").value.trim();
+
+            if (command !== "delete all history") {
+                alert('Type exactly: delete all history');
+                return;
+            }
+
+            if (confirm("Are you sure? This will delete ALL gifts!")) {
+                localStorage.removeItem("gifts");
+
+                gifts = {};
+                selectedDay = null;
+
+                document.getElementById("resetCommand").value = "";
+                document.getElementById("name").value = "";
+                document.getElementById("message").value = "";
+
+                document.getElementById("selectedText").innerText =
+                    "Select a date first!";
+
+                createCalendar();
+                showTodayGift();
+
+                alert("All gifts have been deleted!");
+            }
+        }
+
+        // Allow Enter to activate the reset command
+        document.getElementById("resetCommand").addEventListener(
+            "keydown",
+            function(event) {
+                if (event.key === "Enter") {
+                    resetCalendar();
+                }
+            }
+        );
+
+        // Start the calendar
+        createCalendar();
+        showTodayGift();
+
+    </script>
+
+</body>
+</html>
